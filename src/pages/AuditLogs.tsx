@@ -46,6 +46,45 @@ const categoryTone: Record<
   system: 'neutral'
 };
 
+function readableAuditValue(value: string | null | undefined): string {
+  if (!value) return 'Details unavailable';
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    .replace(/\bSla\b/g, 'SLA')
+    .replace(/\bId\b/g, 'ID')
+    .replace(/\bApi\b/g, 'API')
+    .trim();
+}
+
+function auditActionName(action: AuditAction): string {
+  return actionLabel[action] ?? readableAuditValue(String(action));
+}
+
+function auditEntityName(entity: AuditTargetEntity): string {
+  return targetEntityLabel[entity] ?? readableAuditValue(String(entity));
+}
+
+function auditCategory(action: AuditAction): AuditCategory | null {
+  return actionCategory[action] ?? null;
+}
+
+function auditCategoryName(action: AuditAction): string {
+  const category = auditCategory(action);
+  return category ? categoryLabel[category] : 'Other activity';
+}
+
+function auditCategoryTone(action: AuditAction): 'primary' | 'neutral' | 'urgent' | 'success' | 'danger' {
+  const category = auditCategory(action);
+  return category ? categoryTone[category] : 'neutral';
+}
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Error && 'status' in error && error.status === 404;
+}
+
 export function AuditLogs() {
   const { isSuperadmin, scopeCenterId } = useSession();
   const { centerName, ready: commandCentersReady } = useCommandCenters();
@@ -193,7 +232,11 @@ export function AuditLogs() {
       if (requestId === selectedRequestId.current) setSelected(detail);
     } catch (err) {
       if (requestId === selectedRequestId.current) {
-        setSelectedError(err instanceof Error ? err.message : 'Failed to load audit log details.');
+        setSelectedError(
+          isNotFoundError(err)
+            ? 'Additional details are unavailable for this activity. The information below is from the activity log.'
+            : 'Could not load additional details. The information below is from the activity log.'
+        );
       }
     } finally {
       if (requestId === selectedRequestId.current) setSelectedLoading(false);
@@ -224,9 +267,9 @@ export function AuditLogs() {
     const records = logs.map((l) => ({
       created_at: formatDateTime(l.created_at),
       actor: l.actor_name ?? l.actor_id ?? 'System',
-      action: actionLabel[l.action],
-      category: categoryLabel[actionCategory[l.action]],
-      target_entity: targetEntityLabel[l.target_entity],
+      action: auditActionName(l.action),
+      category: auditCategoryName(l.action),
+      target_entity: auditEntityName(l.target_entity),
       reference: l.reference,
       branch: l.command_center_id ? centerName(l.command_center_id) : 'System-wide'
     }));
@@ -289,10 +332,10 @@ export function AuditLogs() {
     key: 'action',
     header: 'Action',
     sortable: true,
-    sortValue: (l) => actionLabel[l.action],
+    sortValue: (l) => auditActionName(l.action),
     render: (l) =>
     <div className={cellStack}>
-        <p className="truncate text-[13px] leading-[1.25] text-ink">{actionLabel[l.action]}</p>
+        <p className="truncate text-[13px] leading-[1.25] text-ink">{auditActionName(l.action)}</p>
         {spacer}
       </div>
 
@@ -302,12 +345,12 @@ export function AuditLogs() {
     header: 'Category',
     sortable: true,
     width: '160px',
-    sortValue: (l) => categoryLabel[actionCategory[l.action]],
+    sortValue: (l) => auditCategoryName(l.action),
     render: (l) =>
     <div className={cellStack}>
         <div>
-          <Badge tone={categoryTone[actionCategory[l.action]]} variant="dot">
-            {categoryLabel[actionCategory[l.action]]}
+          <Badge tone={auditCategoryTone(l.action)} variant="dot">
+            {auditCategoryName(l.action)}
           </Badge>
         </div>
         {spacer}
@@ -318,10 +361,10 @@ export function AuditLogs() {
     key: 'entity',
     header: 'Target Entity',
     sortable: true,
-    sortValue: (l) => targetEntityLabel[l.target_entity],
+    sortValue: (l) => auditEntityName(l.target_entity),
     render: (l) =>
     <div className={cellStack}>
-        <p className="truncate text-[13px] leading-[1.25] text-ink-muted">{targetEntityLabel[l.target_entity]}</p>
+        <p className="truncate text-[13px] leading-[1.25] text-ink-muted">{auditEntityName(l.target_entity)}</p>
         {spacer}
       </div>
 
@@ -520,9 +563,9 @@ export function AuditLogs() {
       <Drawer
         open={!!selected}
         onClose={closeAuditLog}
-        title={selected ? actionLabel[selected.action] : ''}
+        title={selected ? auditActionName(selected.action) : ''}
         subtitle={selected ?
-          `${categoryLabel[actionCategory[selected.action]]} · ${targetEntityLabel[selected.target_entity]} · ${selected.reference}` :
+          `${auditCategoryName(selected.action)} · ${auditEntityName(selected.target_entity)} · Reference ${selected.reference || selected.target_id || selected.id}` :
           ''
         }>
         {selected &&
@@ -531,7 +574,7 @@ export function AuditLogs() {
               <p className="text-[13px] text-ink-muted">Loading audit log details…</p>
             )}
             {selectedError && (
-              <p role="alert" className="rounded-md border border-danger/25 bg-danger-soft/50 px-3 py-2 text-[13px] text-danger">
+              <p role="status" className="rounded-lg border border-line bg-canvas px-3 py-2.5 text-[13px] leading-relaxed text-ink-muted">
                 {selectedError}
               </p>
             )}
@@ -558,8 +601,8 @@ export function AuditLogs() {
               </div>
               <div>
                 <p className="mb-1 text-[11px] uppercase tracking-wide text-ink-faint">Category</p>
-                <Badge tone={categoryTone[actionCategory[selected.action]]} variant="dot">
-                  {categoryLabel[actionCategory[selected.action]]}
+                <Badge tone={auditCategoryTone(selected.action)} variant="dot">
+                  {auditCategoryName(selected.action)}
                 </Badge>
               </div>
               <div>
@@ -611,12 +654,12 @@ function DiffBlock({
         <p className="mb-1.5 text-[11px] uppercase tracking-wide text-ink-faint">{title}</p>
         <div
           className={
-          'rounded-md border px-3 py-2.5 text-[13px] italic ' + (
+          'rounded-xl border px-3 py-3 text-[13px] italic ' + (
           tone === 'danger' ?
           'border-danger/25 bg-danger-soft/50 text-danger' :
           'border-success/25 bg-success-soft/50 text-success')
           }>
-          No data
+          {title === 'Previous Value' ? 'No previous information recorded.' : 'No updated information recorded.'}
         </div>
       </div>
       );
@@ -627,28 +670,29 @@ function DiffBlock({
       <p className="mb-1.5 text-[11px] uppercase tracking-wide text-ink-faint">{title}</p>
       <div
         className={
-        'rounded-md border px-3 py-2.5 ' + (
+        'rounded-xl border px-3 py-3 ' + (
         tone === 'danger' ?
         'border-danger/25 bg-danger-soft/50' :
         'border-success/25 bg-success-soft/50')
         }>
-        <dl className="space-y-2">
+        <dl className="grid gap-2 sm:grid-cols-2">
           {Object.entries(value).map(([k, v]) => (
-          <div key={k} className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-ink-muted sm:w-1/3 sm:shrink-0">
-                {k.replace(/_/g, ' ')}
+          <div key={k} className="min-w-0 rounded-lg bg-surface/70 px-3 py-2">
+              <dt className="mb-1 text-[11px] font-semibold tracking-wide text-ink-muted">
+                {readableAuditValue(k)}
               </dt>
-              <dd className="min-w-0 flex-1 break-words text-[13px] font-medium text-ink">
+              <dd className="min-w-0 break-words text-[13px] leading-relaxed text-ink">
                 {v === null ?
-              <span className="italic text-ink-faint">null</span> :
+              <span className="italic text-ink-faint">Not set</span> :
               typeof v === 'boolean' ?
               v ?
               'Yes' :
               'No' :
 
               typeof v === 'object' ?
-              JSON.stringify(v) :
-
+              <pre className="whitespace-pre-wrap break-words font-sans text-[12px]">{JSON.stringify(v, null, 2)}</pre> :
+              typeof v === 'string' && /^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(v) ?
+              readableAuditValue(v) :
               String(v)
               }
               </dd>

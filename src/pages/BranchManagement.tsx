@@ -185,11 +185,12 @@ export function BranchManagement() {
     key: 'name',
     header: 'Command Center',
     sortable: true,
+    width: '220px',
     sortValue: (c) => c.name,
     render: (c) =>
-    <div>
-          <p className="font-medium text-ink">{c.name}</p>
-          <p className="text-[12px] text-ink-muted">{c.branch}</p>
+    <div className="min-w-0 space-y-1">
+          <p className="break-words font-medium capitalize leading-snug text-ink">{c.name}</p>
+          <p className="break-words text-[12px] leading-snug text-ink-muted">{c.branch}</p>
         </div>
 
   },
@@ -197,26 +198,29 @@ export function BranchManagement() {
     key: 'type',
     header: 'Type',
     sortable: true,
+    width: '130px',
     sortValue: (c) => c.type,
     render: (c) => <Badge tone="primary">{centerTypeLabel[c.type]}</Badge>
   },
   {
     key: 'admins',
     header: 'Assigned Admins',
+    width: '190px',
     render: (c) =>
-    <div className="flex flex-wrap gap-1.5">
+    c.admin_ids.length > 0 ? <div className="flex flex-wrap gap-1.5">
           {c.admin_ids.map((id) =>
-      <Badge key={id} variant="dot">
-              {userName(id)}
+      <Badge key={id} variant="dot" className="max-w-full whitespace-normal break-words leading-snug">
+              {userName(id) || 'Admin name unavailable'}
             </Badge>
           )}
-        </div>
+        </div> : <span className="text-[13px] text-ink-faint">No admins assigned</span>
 
   },
   {
     key: 'personnel',
     header: 'Personnel',
     align: 'right',
+    width: '90px',
     sortable: true,
     sortValue: (c) => users.filter((u) => u.command_center_id === c.id).length,
     render: (c) => users.filter((u) => u.command_center_id === c.id).length
@@ -224,19 +228,22 @@ export function BranchManagement() {
   {
     key: 'location',
     header: 'Location',
+    width: '230px',
     render: (c) => {
       const label =
         locationLabels[c.id] ||
-        `${c.location.lat.toFixed(5)}, ${c.location.lng.toFixed(5)}` ||
-        c.branch;
+        (Number.isFinite(c.location.lat) && Number.isFinite(c.location.lng)
+          ? `${c.location.lat.toFixed(5)}, ${c.location.lng.toFixed(5)}`
+          : c.branch || 'Location unavailable');
 
-      return <span className="text-[12px] text-ink-muted">{label}</span>;
+      return <span className="break-words text-[12px] leading-snug text-ink-muted">{label}</span>;
     }
   },
   {
     key: 'created',
     header: 'Created',
     sortable: true,
+    width: '130px',
     sortValue: (c) => c.created_at,
     render: (c) =>
     <span className="text-[13px] tabular-nums text-ink-muted">{formatDate(c.created_at)}</span>
@@ -245,11 +252,11 @@ export function BranchManagement() {
   {
     key: 'actions',
     header: <span className="sr-only">Actions</span>,
-    width: '120px',
+    width: '180px',
     align: 'right',
     render: (c) =>
-    <div className="flex justify-end gap-1.5">
-          <Button size="sm" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
+    <div className="flex flex-wrap justify-end gap-2">
+          <Button size="sm" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`} title={`Edit ${c.name}`}>
             <PencilIcon className="h-3.5 w-3.5" />
             Edit
           </Button>
@@ -257,7 +264,8 @@ export function BranchManagement() {
         size="sm"
         variant="danger"
         onClick={() => setDeleting(c)}
-        aria-label={`Delete ${c.name}`}>
+        aria-label={`Delete ${c.name}`}
+        title={`Delete ${c.name}`}>
             <Trash2Icon className="h-3.5 w-3.5" />
             Delete
           </Button>
@@ -316,6 +324,7 @@ export function BranchManagement() {
           columns={columns}
           rows={commandCenters}
           rowKey={(c) => c.id}
+          tableClassName="min-w-[1180px]"
           defaultSort={{ key: 'name', dir: 'asc' }}
           loading={loading || !commandCentersReady} />
 

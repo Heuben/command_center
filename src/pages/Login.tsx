@@ -16,7 +16,6 @@ import { Button, Input, Label } from '../components/ui/primitives';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 const REMEMBER_KEY = 'bantai-remember-email';
-const SHOW_DEMO = import.meta.env.DEV || import.meta.env.MODE === 'test';
 
 /* -------------------------------------------------------------------------- */
 /* Email format validation                                                     */
@@ -99,7 +98,7 @@ function FadeIn({
 /* -------------------------------------------------------------------------- */
 
 export function Login() {
-  const { user, ready, signIn, devLogin } = useSession();
+  const { user, ready, signIn } = useSession();
   const navigate = useNavigate();
   const reduced = usePrefersReducedMotion();
 
@@ -191,19 +190,6 @@ export function Login() {
     })();
   };
 
-  const enterDevelopmentSystem = async () => {
-    setBusy(true);
-    setFormError(null);
-    try {
-      await devLogin();
-      setBusy(false);
-      navigate('/');
-    } catch (error: any) {
-      setBusy(false);
-      setFormError(error.message || 'Development sign-in is unavailable in this frontend-only build.');
-    }
-  };
-
   return (
     <div className="grid min-h-screen w-full grid-cols-1 bg-canvas lg:h-[100dvh] lg:grid-cols-[38%_62%] lg:overflow-hidden">
       {/* ── Left branding panel ───────────────────────────────────────── */}
@@ -215,9 +201,7 @@ export function Login() {
         <GeoGrid />
         <FadeIn reduced={reduced} delay={0.05} className="relative z-10">
           <div className="flex items-center gap-3">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#df5b62] p-2">
-              <img src={bantaiIcon} alt="BANTAI" className="h-full w-full object-contain" />
-            </span>
+            <img src={bantaiIcon} alt="BANTAI" className="h-16 w-16 shrink-0 object-contain drop-shadow-md" />
             <div>
               <p className="text-sm font-bold tracking-[0.14em] text-white">B.A.N.T.A.I.</p>
               <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70">
@@ -251,9 +235,7 @@ export function Login() {
       <main className="flex min-h-screen w-full flex-col items-center justify-center bg-canvas px-4 py-8 sm:px-6 lg:min-h-0 lg:h-full lg:overflow-y-auto lg:px-10 lg:py-8 xl:px-16">
         {/* Mobile logo */}
         <FadeIn reduced={reduced} delay={0.05} className="mb-6 flex items-center gap-3 lg:hidden">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#df5b62] p-1.5">
-            <img src={bantaiIcon} alt="BANTAI" className="h-full w-full object-contain" />
-          </span>
+          <img src={bantaiIcon} alt="BANTAI" className="h-14 w-14 shrink-0 object-contain drop-shadow-md" />
           <div>
             <h1 className="text-sm font-bold tracking-[0.12em] text-ink">B.A.N.T.A.I.</h1>
             <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
@@ -264,10 +246,6 @@ export function Login() {
 
         <div className="mx-auto w-full max-w-[440px] rounded-lg border border-line bg-surface p-5 sm:p-7">
           <FadeIn reduced={reduced} delay={0.1} className="mb-6">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-md border border-danger/20 bg-danger/5 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-danger">
-              <LockIcon className="h-3 w-3" aria-hidden="true" />
-              Authorized personnel
-            </div>
             <h2 className="text-2xl font-semibold leading-tight tracking-tight text-ink">Welcome!</h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">
               Sign in to access your command center.
@@ -425,20 +403,6 @@ export function Login() {
                 )}
               </Button>
             </FadeIn>
-            {SHOW_DEMO && (
-              <FadeIn reduced={reduced} delay={0.38}>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-9 w-full text-[13px] font-semibold"
-                  onClick={enterDevelopmentSystem}
-                  disabled={busy}
-                >
-                  {busy ? <Spinner /> : null}
-                  Enter system (development only)
-                </Button>
-              </FadeIn>
-            )}
           </form>
 
           {/* Trust signal */}

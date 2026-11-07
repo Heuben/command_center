@@ -120,16 +120,6 @@ describe('<Login />', () => {
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
   });
 
-  it('enters the system directly through the development-only button', async () => {
-    const user = userEvent.setup();
-    mockDevLogin.mockResolvedValue({ id: '1', f_name: 'Dev', l_name: 'User', role: 'superadmin', email: 'dev@test.com' } as UserAccount);
-    renderLogin();
-
-    await user.click(screen.getByRole('button', { name: /enter system \(development only\)/i }));
-
-    await waitFor(() => expect(mockDevLogin).toHaveBeenCalledOnce());
-  });
-
   // ── 6. Shows error when email is empty on submit ───────────────────────
   it('shows an error message when email is empty on submit', async () => {
     const user = userEvent.setup();
@@ -373,9 +363,10 @@ describe('<Login />', () => {
     expect(container.querySelector('svg.lucide-lock')).toBeTruthy();
   });
 
-  it('keeps the development-only system entry without showing demo accounts', () => {
+  it('does not render the development-only system entry or demo accounts', () => {
     renderLogin();
-    expect(screen.getByRole('button', { name: /enter system \(development only\)/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /enter system/i })).not.toBeInTheDocument();
+    expect(mockDevLogin).not.toHaveBeenCalled();
     expect(screen.queryByText(/demo accounts/i)).not.toBeInTheDocument();
   });
 

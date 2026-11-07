@@ -3,8 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   DownloadIcon,
   FileText,
   RefreshCw,
@@ -13,7 +11,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useSession } from '../contexts/SessionContext';
-import { Button, Card, PageHeader, Segmented } from '../components/ui/primitives';
+import { Button, Card, Input, PageHeader, Segmented } from '../components/ui/primitives';
+import { TablePagination } from '../components/ui/TablePagination';
 // 👇 adjust this one path if your api.ts lives elsewhere
 import {
   api,
@@ -325,7 +324,6 @@ export function IncidentHistory() {
   };
 
   // Pagination
-  const totalPages = Math.max(1, Math.ceil(total / LIMIT));
   const currentPage = Math.floor(offset / LIMIT) + 1;
 
   // ---- Render ----
@@ -409,30 +407,13 @@ export function IncidentHistory() {
             onView={openDetail}
             onAction={(kind, report) => setDialog({ kind, report })}
           />
-          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-ink-muted">
-            <span>
-              {total} report{total === 1 ? '' : 's'} • page {currentPage} of{' '}
-              {totalPages}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                onClick={() => setOffset(Math.max(0, offset - LIMIT))}
-                disabled={offset === 0 || loading}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Prev
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => setOffset(offset + LIMIT)}
-                disabled={offset + LIMIT >= total || loading}
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+          <TablePagination
+            totalItems={total}
+            page={currentPage}
+            pageSize={LIMIT}
+            onPageChange={(nextPage) => setOffset((nextPage - 1) * LIMIT)}
+            disabled={loading}
+          />
         </Card>
       </div>
 
@@ -549,18 +530,20 @@ function FilterBar({
           );
         })}
         <span className="ml-3 font-medium text-ink-muted">Date:</span>
-        <input
+        <Input
           type="date"
           value={fromDate}
           onChange={(e) => onFromDateChange(e.target.value)}
-          className="rounded-md border border-line bg-white px-2 py-1 text-xs"
+          aria-label="From date"
+          className="h-9 w-auto bg-surface px-2 text-xs"
         />
         <span className="text-ink-muted">to</span>
-        <input
+        <Input
           type="date"
           value={toDate}
           onChange={(e) => onToDateChange(e.target.value)}
-          className="rounded-md border border-line bg-white px-2 py-1 text-xs"
+          aria-label="To date"
+          className="h-9 w-auto bg-surface px-2 text-xs"
         />
         <div className="ml-auto flex items-center gap-2">
           <Button size="sm" onClick={onExport} disabled={loading}>
@@ -606,7 +589,7 @@ function ReportsTable({
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full min-w-[760px] text-sm">
         <thead className="border-b border-line bg-ink/[0.02] text-xs text-ink-muted">
           <tr>
             <th className="px-4 py-2 text-left font-medium">Submitted</th>

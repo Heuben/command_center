@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { ChevronDownIcon } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
 
 /* ---------- Button ---------- */
@@ -46,11 +47,11 @@ export const Input = React.forwardRef<
       {...props}
       aria-invalid={invalid || undefined}
       className={twMerge(
-        'h-9 w-full rounded-md border bg-surface px-3 text-sm text-ink placeholder:text-ink-faint relative z-20',
-        'transition-colors duration-150 ease-out focus:outline-none focus:ring-2',
+        'relative z-20 h-10 w-full rounded-lg border bg-surface px-3 text-sm text-ink shadow-sm placeholder:text-ink-faint',
+        'transition-colors duration-150 ease-out hover:border-ink-faint focus:outline-none focus:ring-4',
         invalid ?
-        'border-danger focus:border-danger focus:ring-danger/25' :
-        'border-line focus:border-primary focus:ring-primary/25',
+        'border-danger focus:border-danger focus:ring-danger/15' :
+        'border-line focus:border-primary focus:ring-primary/10',
         className
       )} />);
 });
@@ -63,8 +64,8 @@ export function Textarea({
     <textarea
       {...props}
       className={twMerge(
-        'w-full rounded-md border border-line bg-surface px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-faint',
-        'transition-colors duration-150 ease-out focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25',
+        'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm leading-relaxed text-ink shadow-sm placeholder:text-ink-faint',
+        'transition-colors duration-150 ease-out hover:border-ink-faint focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10',
         className
       )} />);
 
@@ -73,13 +74,16 @@ export function Textarea({
 
 export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select
-      {...props}
-      className={twMerge(
-        'h-9 rounded-md border border-line bg-surface px-2.5 pr-8 text-sm text-ink',
-        'transition-colors duration-150 ease-out focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25',
-        className
-      )} />);
+    <span className="relative inline-flex max-w-full">
+      <select
+        {...props}
+        className={twMerge(
+          'h-10 max-w-full appearance-none rounded-lg border border-line bg-surface py-0 pl-3 pr-9 text-sm text-ink shadow-sm',
+          'transition-colors duration-150 ease-out hover:border-ink-faint focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10',
+          className
+        )} />
+      <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
+    </span>);
 
 
 }

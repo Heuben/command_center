@@ -90,11 +90,11 @@ export function MultiSelect({
           setOpen((o) => !o);
         }}
         className={twMerge(
-          'inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border px-3 text-sm transition-colors duration-150 ease-out',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+          'inline-flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-sm shadow-sm transition-colors duration-150 ease-out',
+          'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/10',
           variant === 'field' ?
           'border-line bg-surface text-ink hover:border-ink-faint' :
-          'border-line bg-surface text-ink hover:bg-ink/[0.04]',
+          'border-line bg-surface text-ink hover:border-ink-faint hover:bg-ink/[0.02]',
           selected.length > 0 && 'border-primary/50 bg-primary-soft text-primary'
         )}>
         <span className="flex min-w-0 items-center gap-2">
@@ -121,7 +121,7 @@ export function MultiSelect({
         role="listbox"
         aria-multiselectable
         className={twMerge(
-          'absolute right-0 z-40 mt-1.5 w-full min-w-[220px] overflow-hidden rounded-lg border border-line bg-elevated shadow-panel',
+          'absolute right-0 z-40 mt-1.5 w-full min-w-[220px] overflow-hidden rounded-xl border border-line bg-elevated shadow-panel',
           panelClassName
         )}>
           {searchable &&
@@ -133,7 +133,7 @@ export function MultiSelect({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search"
             aria-label={`Search ${ariaLabel}`}
-            className="h-9 w-full bg-transparent pl-9 pr-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none" />
+            className="h-10 w-full bg-transparent pl-9 pr-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/15" />
           
             </div>
         }
