@@ -3,6 +3,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { AuditLogs } from './AuditLogs';
 
 const { mockAuditLogs, mockAuditLog, mockUseSession, mockUseCommandCenters } = vi.hoisted(() => ({
@@ -95,8 +96,48 @@ describe('<AuditLogs />', () => {
     fireEvent.click(activity);
 
     expect(await screen.findByRole('heading', { name: 'Auto Escalated' })).toBeInTheDocument();
-    expect(screen.getByText(/other activity · escalation · reference event-1/i)).toBeInTheDocument();
+    expect(screen.getByText(/other activity · escalation/i)).toBeInTheDocument();
     expect(await screen.findByRole('status')).toHaveTextContent(/additional details are unavailable/i);
     expect(screen.getByText('SLA Timeout')).toBeInTheDocument();
+  });
+
+  it('shows report review changes in a readable comparison', async () => {
+    mockUseSession.mockReturnValue({
+      isSuperadmin: true,
+      scopeCenterId: 'branch-1',
+    });
+    mockAuditLogs.mockResolvedValue({
+      data: [{
+        id: 'log-report-review',
+        actor_id: 'staff-1',
+        actor_name: 'Super Admin',
+        command_center_id: 'branch-1',
+        action: 'REVIEW_INCIDENT_REPORT',
+        target_entity: 'incident_report',
+        target_id: 'report-1',
+        reference: 'report-1',
+        created_at: '2026-10-29T16:13:51.000Z',
+        old_value: { status: 'submitted' },
+        new_value: { status: 'approved', reviewer_notes: null },
+      }],
+      cursor: null,
+      hasNextPage: false,
+    });
+
+    render(
+      <MemoryRouter>
+        <AuditLogs />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByText('Review Incident Report'));
+
+    expect(await screen.findByRole('heading', { name: 'Review Incident Report' })).toBeInTheDocument();
+    expect(screen.getAllByText('Incidents')).not.toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'What changed' })).toBeInTheDocument();
+    expect(screen.getByText('Submitted')).toBeInTheDocument();
+    expect(screen.getByText('Approved')).toBeInTheDocument();
+    expect(screen.getAllByText('Not set')).not.toHaveLength(0);
+    expect(screen.getByRole('link', { name: 'Open Incident History & Reports' })).toHaveAttribute('href', '/incidents');
   });
 });

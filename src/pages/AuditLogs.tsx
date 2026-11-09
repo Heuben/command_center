@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CogIcon, DownloadIcon, UserSearchIcon, XIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useSession } from '../contexts/SessionContext';
 import { useCommandCenters } from '../contexts/CommandCenterContext';
 import { api } from '../lib/api';
@@ -67,17 +69,23 @@ function auditEntityName(entity: AuditTargetEntity): string {
   return targetEntityLabel[entity] ?? readableAuditValue(String(entity));
 }
 
-function auditCategory(action: AuditAction): AuditCategory | null {
-  return actionCategory[action] ?? null;
+function auditCategory(
+  action: AuditAction,
+  entity?: AuditTargetEntity,
+): AuditCategory | null {
+  return actionCategory[action] ?? (entity === 'incident_report' ? 'incidents' : null);
 }
 
-function auditCategoryName(action: AuditAction): string {
-  const category = auditCategory(action);
+function auditCategoryName(action: AuditAction, entity?: AuditTargetEntity): string {
+  const category = auditCategory(action, entity);
   return category ? categoryLabel[category] : 'Other activity';
 }
 
-function auditCategoryTone(action: AuditAction): 'primary' | 'neutral' | 'urgent' | 'success' | 'danger' {
-  const category = auditCategory(action);
+function auditCategoryTone(
+  action: AuditAction,
+  entity?: AuditTargetEntity,
+): 'primary' | 'neutral' | 'urgent' | 'success' | 'danger' {
+  const category = auditCategory(action, entity);
   return category ? categoryTone[category] : 'neutral';
 }
 
@@ -268,7 +276,7 @@ export function AuditLogs() {
       created_at: formatDateTime(l.created_at),
       actor: l.actor_name ?? l.actor_id ?? 'System',
       action: auditActionName(l.action),
-      category: auditCategoryName(l.action),
+      category: auditCategoryName(l.action, l.target_entity),
       target_entity: auditEntityName(l.target_entity),
       reference: l.reference,
       branch: l.command_center_id ? centerName(l.command_center_id) : 'System-wide'
@@ -345,12 +353,12 @@ export function AuditLogs() {
     header: 'Category',
     sortable: true,
     width: '160px',
-    sortValue: (l) => auditCategoryName(l.action),
+    sortValue: (l) => auditCategoryName(l.action, l.target_entity),
     render: (l) =>
     <div className={cellStack}>
         <div>
-          <Badge tone={auditCategoryTone(l.action)} variant="dot">
-            {auditCategoryName(l.action)}
+          <Badge tone={auditCategoryTone(l.action, l.target_entity)} variant="dot">
+            {auditCategoryName(l.action, l.target_entity)}
           </Badge>
         </div>
         {spacer}
@@ -565,24 +573,38 @@ export function AuditLogs() {
         onClose={closeAuditLog}
         title={selected ? auditActionName(selected.action) : ''}
         subtitle={selected ?
-          `${auditCategoryName(selected.action)} · ${auditEntityName(selected.target_entity)} · Reference ${selected.reference || selected.target_id || selected.id}` :
+          `${auditCategoryName(selected.action, selected.target_entity)} · ${auditEntityName(selected.target_entity)}` :
           ''
         }>
         {selected &&
         <div className="space-y-5">
             {selectedLoading && (
-              <p className="text-[13px] text-ink-muted">Loading audit log details…</p>
-            )}
-            {selectedError && (
-              <p role="status" className="rounded-lg border border-line bg-canvas px-3 py-2.5 text-[13px] leading-relaxed text-ink-muted">
-                {selectedError}
+              <p role="status" className="rounded-lg bg-canvas px-3 py-2.5 text-[13px] text-ink-muted">
+                Loading activity details…
               </p>
             )}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="mb-1 text-[11px] uppercase tracking-wide text-ink-faint">Actor</p>
+            {selectedError && (
+              <div role="status" className="rounded-xl border border-line bg-canvas px-4 py-3">
+                <p className="text-[13px] font-medium text-ink">Showing the saved audit record</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+                  {selectedError} The full report narrative is not included in this activity log.
+                </p>
+                {selected.target_entity === 'incident_report' && (
+                  <Link
+                    to="/incidents"
+                    className="mt-2 inline-flex text-[13px] font-semibold text-primary hover:underline"
+                  >
+                    Open Incident History &amp; Reports
+                  </Link>
+                )}
+              </div>
+            )}
+            <section aria-label="Activity details" className="rounded-xl border border-line bg-surface p-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="min-w-0">
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Performed by</p>
                 {selected.actor_name || selected.actor_id ? (
-                  <p className="text-[13px] font-medium text-ink">
+                  <p className="break-words text-[13px] font-medium text-ink">
                     {selected.actor_name ?? selected.actor_id}
                     {/* We don't have roleLabel without userById */}
                   </p>
@@ -594,31 +616,35 @@ export function AuditLogs() {
                 )}
               </div>
               <div>
-                <p className="mb-1 text-[11px] uppercase tracking-wide text-ink-faint">Timestamp</p>
-                <p className="text-[13px] tabular-nums text-ink">
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Date and time</p>
+                <p className="text-[13px] leading-relaxed tabular-nums text-ink">
                   {formatDateTime(selected.created_at)}
                 </p>
               </div>
               <div>
-                <p className="mb-1 text-[11px] uppercase tracking-wide text-ink-faint">Category</p>
-                <Badge tone={auditCategoryTone(selected.action)} variant="dot">
-                  {auditCategoryName(selected.action)}
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Category</p>
+                <Badge tone={auditCategoryTone(selected.action, selected.target_entity)} variant="dot">
+                  {auditCategoryName(selected.action, selected.target_entity)}
                 </Badge>
               </div>
               <div>
-                <p className="mb-1 text-[11px] uppercase tracking-wide text-ink-faint">Branch</p>
-                <p className="text-[13px] text-ink">
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Branch</p>
+                <p className="break-words text-[13px] text-ink">
                   {selected.command_center_id ?
                   centerName(selected.command_center_id) :
                   'System-wide'}
                 </p>
               </div>
-            </div>
+              </div>
+              <div className="mt-4 border-t border-line pt-3">
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-faint">Reference</p>
+                <p className="break-all font-mono text-xs text-ink-muted">
+                  {selected.reference || selected.target_id || selected.id}
+                </p>
+              </div>
+            </section>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <DiffBlock title="Previous Value" value={selected.old_value} tone="danger" />
-              <DiffBlock title="New Value" value={selected.new_value} tone="success" />
-            </div>
+            <DiffBlock previous={selected.old_value} next={selected.new_value} />
           </div>
         }
       </Drawer>
@@ -643,63 +669,81 @@ function Chip({ label, onRemove }: {label: string;onRemove: () => void;}) {
   </motion.span>);
 }
 
-function DiffBlock({
-  title,
-  value,
-  tone
-}: {title: string;value: Record<string, unknown> | null;tone: 'danger' | 'success';}) {
-  if (!value) {
+function auditValueText(key: string, value: unknown): ReactNode {
+  if (value === null || value === undefined || value === '') {
+    return <span className="italic text-ink-faint">Not set</span>;
+  }
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'object') {
     return (
-      <div>
-        <p className="mb-1.5 text-[11px] uppercase tracking-wide text-ink-faint">{title}</p>
-        <div
-          className={
-          'rounded-xl border px-3 py-3 text-[13px] italic ' + (
-          tone === 'danger' ?
-          'border-danger/25 bg-danger-soft/50 text-danger' :
-          'border-success/25 bg-success-soft/50 text-success')
-          }>
-          {title === 'Previous Value' ? 'No previous information recorded.' : 'No updated information recorded.'}
-        </div>
-      </div>
-      );
-      }
+      <pre className="whitespace-pre-wrap break-words font-sans text-xs">
+        {JSON.stringify(value, null, 2)}
+      </pre>
+    );
+  }
+  if (
+    typeof value === 'string' &&
+    (key.toLowerCase().includes('status') ||
+      /^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(value))
+  ) {
+    return readableAuditValue(value);
+  }
+  return String(value);
+}
+
+function DiffBlock({
+  previous,
+  next,
+}: {
+  previous: Record<string, unknown> | null;
+  next: Record<string, unknown> | null;
+}) {
+  const keys = [...new Set([
+    ...Object.keys(previous ?? {}),
+    ...Object.keys(next ?? {}),
+  ])];
 
   return (
-    <div>
-      <p className="mb-1.5 text-[11px] uppercase tracking-wide text-ink-faint">{title}</p>
-      <div
-        className={
-        'rounded-xl border px-3 py-3 ' + (
-        tone === 'danger' ?
-        'border-danger/25 bg-danger-soft/50' :
-        'border-success/25 bg-success-soft/50')
-        }>
-        <dl className="grid gap-2 sm:grid-cols-2">
-          {Object.entries(value).map(([k, v]) => (
-          <div key={k} className="min-w-0 rounded-lg bg-surface/70 px-3 py-2">
-              <dt className="mb-1 text-[11px] font-semibold tracking-wide text-ink-muted">
-                {readableAuditValue(k)}
-              </dt>
-              <dd className="min-w-0 break-words text-[13px] leading-relaxed text-ink">
-                {v === null ?
-              <span className="italic text-ink-faint">Not set</span> :
-              typeof v === 'boolean' ?
-              v ?
-              'Yes' :
-              'No' :
-
-              typeof v === 'object' ?
-              <pre className="whitespace-pre-wrap break-words font-sans text-[12px]">{JSON.stringify(v, null, 2)}</pre> :
-              typeof v === 'string' && /^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(v) ?
-              readableAuditValue(v) :
-              String(v)
-              }
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </div>
+    <section aria-label="Recorded changes">
+      <h3 className="mb-2 text-sm font-semibold text-ink">What changed</h3>
+      {keys.length === 0 ? (
+        <p className="rounded-xl border border-line bg-canvas px-4 py-3 text-[13px] leading-relaxed text-ink-muted">
+          No before-and-after values were recorded for this activity.
+        </p>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="grid grid-cols-2 gap-2 border-b border-line bg-canvas px-3 py-2.5 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] sm:px-4">
+            <span className="col-span-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint sm:col-span-1">
+              Field
+            </span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-danger">Previous</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-success">Updated</span>
+          </div>
+          <dl className="divide-y divide-line">
+            {keys.map((key) => (
+              <div
+                key={key}
+                className="grid grid-cols-2 gap-2 px-3 py-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] sm:px-4"
+              >
+                <dt className="col-span-2 text-xs font-semibold text-ink-muted sm:col-span-1 sm:self-center">
+                  {readableAuditValue(key)}
+                </dt>
+                <dd className="min-w-0 break-words text-[13px] leading-relaxed text-ink">
+                  {auditValueText(key, previous?.[key])}
+                </dd>
+                <dd className="min-w-0 break-words text-[13px] leading-relaxed text-ink">
+                  {auditValueText(key, next?.[key])}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+      {previous && next && (
+        <p className="mt-2 text-xs text-ink-muted">
+          Compare the previous and updated values to see what this activity changed.
+        </p>
+      )}
+    </section>
   );
 }

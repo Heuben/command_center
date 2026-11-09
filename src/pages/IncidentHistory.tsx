@@ -104,17 +104,17 @@ function humanizeKind(kind: IncidentTimelineKind): string {
     case 'incident_created':
       return 'Incident created';
     case 'wave_issued':
-      return 'Wave issued';
+      return 'Responders notified';
     case 'responder_offered':
-      return 'Responder offered';
+      return 'Response request sent';
     case 'responder_claimed':
-      return 'Responder claimed';
+      return 'Responder accepted the request';
     case 'responder_en_route':
-      return 'Responder en route';
+      return 'Responder is on the way';
     case 'responder_arrived':
       return 'Responder arrived on scene';
     case 'incident_escalated':
-      return 'Incident escalated';
+      return 'More responders requested';
     case 'verification_completed':
       return 'Incident verified';
     case 'incident_resolved':
@@ -128,8 +128,37 @@ function humanizeKind(kind: IncidentTimelineKind): string {
     case 'report_approved':
       return 'Report approved';
     case 'report_rejected':
-      return 'Report sent back for revision';
+      return 'Report sent back for changes';
   }
+}
+
+function formatTimelineTimestamp(value: string): string {
+  return new Date(value).toLocaleString('en-PH', {
+    timeZone: 'Asia/Manila',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function displayUserName(
+  id: string | null,
+  userNames: Record<string, string>,
+  report: IncidentReportEntity,
+  timeline: IncidentTimelineEvent[],
+): string {
+  if (!id) return '—';
+  if (userNames[id]) return userNames[id];
+  if (id === report.incident_claimed_by_id && report.incident_claimed_by_name) {
+    return report.incident_claimed_by_name;
+  }
+  const timelineName = timeline.find(
+    (event) => event.actor_id === id && event.actor_name,
+  )?.actor_name;
+  return timelineName ?? 'Name unavailable';
 }
 
 // ============================================================================
@@ -158,6 +187,8 @@ export function IncidentHistory() {
   const [selected, setSelected] = useState<IncidentReportEntity | null>(null);
   const [timeline, setTimeline] = useState<IncidentTimelineEvent[]>([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
+  const [userNames, setUserNames] = useState<Record<string, string>>({});
+  const [userNamesError, setUserNamesError] = useState<string | null>(null);
 
   // Action dialog
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -165,6 +196,35 @@ export function IncidentHistory() {
   // Super admins pass their scope; admins are auto-scoped by the backend JWT.
   const commandCenterId =
     isSuperadmin && scopeCenterId ? scopeCenterId : undefined;
+
+  useEffect(() => {
+    let cancelled = false;
+    void api
+      .getUsers()
+      .then((users) => {
+        if (cancelled) return;
+        setUserNames(
+          Object.fromEntries(
+            users.map((person) => [
+              person.id,
+              [person.f_name, person.m_name, person.l_name]
+                .filter(Boolean)
+                .join(' '),
+            ]),
+          ),
+        );
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          setUserNamesError(
+            e instanceof Error ? e.message : 'Could not load staff names.',
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Auto-clear success banner
   useEffect(() => {
@@ -423,6 +483,8 @@ export function IncidentHistory() {
             report={selected}
             timeline={timeline}
             timelineLoading={timelineLoading}
+            userNames={userNames}
+            userNamesError={userNamesError}
             onClose={closeDetail}
             onAction={(kind) => setDialog({ kind, report: selected })}
           />
@@ -674,7 +736,10 @@ function IncidentBadge({ status }: { status: IncidentReportEntity['incident_stat
     <span
       className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}
     >
-      {status}
+      {status
+        .split('_')
+        .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+        .join(' ')}
     </span>
   );
 }
@@ -694,7 +759,11 @@ function ReportBadge({ status }: { status: IncidentReportEntity['status'] }) {
     <span
       className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}
     >
-      {status}
+      {{
+        under_review: 'In review',
+        needs_revision: 'Needs changes',
+      }[status] ??
+        status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   );
 }
@@ -707,20 +776,26 @@ function ReportDrawer({
   report,
   timeline,
   timelineLoading,
+  userNames,
+  userNamesError,
   onClose,
   onAction,
 }: {
   report: IncidentReportEntity;
   timeline: IncidentTimelineEvent[];
   timelineLoading: boolean;
+  userNames: Record<string, string>;
+  userNamesError: string | null;
   onClose: () => void;
   onAction: (kind: DialogKind) => void;
 }) {
   const actions = rowActionsFor(report);
+  const reportId = report.id.slice(0, 8);
+  const incidentId = report.incident_id.slice(0, 8);
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-black/40"
+      className="fixed inset-0 z-40 flex justify-end bg-black/50 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <motion.div
@@ -728,87 +803,101 @@ function ReportDrawer({
         animate={{ x: 0 }}
         exit={{ x: '100%' }}
         transition={{ duration: DUR.base, ease: EASE.out }}
-        className="h-full w-full max-w-2xl overflow-y-auto bg-white shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="incident-report-title"
+        className="flex h-full w-full max-w-2xl flex-col bg-canvas shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-4 py-3">
-          <div className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-ink-muted" />
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Incident Report</h2>
-              <p className="text-[11px] text-ink-muted">{report.id}</p>
+        <div className="z-10 flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 id="incident-report-title" className="text-base font-semibold text-ink">
+                Incident report
+              </h2>
+              <p className="mt-0.5 truncate text-xs text-ink-muted">
+                Report {reportId} · Incident {incidentId}
+              </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-md p-1 hover:bg-ink/[0.05]"
+            className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="space-y-6 p-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:space-y-5 sm:p-6">
           {/* Report */}
-          <section>
-            <h3 className="text-sm font-semibold text-ink">Report</h3>
-            <div className="mt-2 grid grid-cols-2 gap-3 text-xs">
-              <Field label="Status">
-                <ReportBadge status={report.status} />
-              </Field>
-              <Field label="Disposition">
-                {report.disposition ?? '—'}
-              </Field>
-              <Field label="Submitted By">
-                {report.submitted_by_id ?? '—'}
-              </Field>
-              <Field label="Submitted At">
-                {report.submitted_at
-                  ? formatDateTime(report.submitted_at)
-                  : '—'}
-              </Field>
-              <Field label="Reviewed By">
-                {report.reviewed_by ?? '—'}
-              </Field>
-              <Field label="Reviewed At">
-                {report.reviewed_at
-                  ? formatDateTime(report.reviewed_at)
-                  : '—'}
-              </Field>
+          <section className="rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-ink">Report details</h3>
+              <ReportBadge status={report.status} />
             </div>
-            <div className="mt-3 space-y-2 text-xs">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Submitted by">
+                {displayUserName(report.submitted_by_id, userNames, report, timeline)}
+              </Field>
+              <Field label="Submitted">
+                {report.submitted_at ? formatDateTime(report.submitted_at) : 'Not submitted'}
+              </Field>
+              <Field label="Reviewed by">
+                {displayUserName(report.reviewed_by, userNames, report, timeline)}
+              </Field>
+              <Field label="Reviewed">
+                {report.reviewed_at ? formatDateTime(report.reviewed_at) : 'Not reviewed'}
+              </Field>
+              {report.disposition && (
+                <Field label="Disposition">
+                  {report.disposition.replaceAll('_', ' ')}
+                </Field>
+              )}
+            </div>
+            {userNamesError && (
+              <p role="status" className="mt-3 rounded-lg bg-urgent-soft px-3 py-2 text-xs text-urgent">
+                Could not load the staff directory. Names may be unavailable.
+              </p>
+            )}
+            <div className="mt-4 space-y-4 border-t border-line pt-4">
               <div>
-                <div className="text-[11px] font-medium text-ink-muted">
+                <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   Summary
                 </div>
-                <p className="mt-0.5 text-ink">{report.summary}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink">
+                  {report.summary || 'No summary provided.'}
+                </p>
               </div>
               {report.detailed_narrative && (
                 <div>
-                  <div className="text-[11px] font-medium text-ink-muted">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                     Narrative
                   </div>
-                  <p className="mt-0.5 whitespace-pre-wrap text-ink">
+                  <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-canvas p-3 text-sm leading-relaxed text-ink">
                     {report.detailed_narrative}
                   </p>
                 </div>
               )}
               {report.reviewer_notes && (
                 <div>
-                  <div className="text-[11px] font-medium text-ink-muted">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                     Reviewer Notes
                   </div>
-                  <p className="mt-0.5 whitespace-pre-wrap text-ink">
+                  <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-canvas p-3 text-sm leading-relaxed text-ink">
                     {report.reviewer_notes}
                   </p>
                 </div>
               )}
               {report.evidence_urls.length > 0 && (
                 <div>
-                  <div className="text-[11px] font-medium text-ink-muted">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                     Evidence
                   </div>
-                  <div className="mt-1 space-y-3">
+                  <div className="mt-2 space-y-3">
                     {report.evidence_urls.map((key) => (
                       <EvidenceItem key={key} objectKey={key} />
                     ))}
@@ -817,90 +906,97 @@ function ReportDrawer({
               )}
             </div>
           </section>
-
           {/* Incident */}
-          <section>
-            <h3 className="text-sm font-semibold text-ink">Incident</h3>
-            <div className="mt-2 grid grid-cols-2 gap-3 text-xs">
-              <Field label="Status">
-                <IncidentBadge status={report.incident_status} />
+          <section className="rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-ink">Incident details</h3>
+              <IncidentBadge status={report.incident_status} />
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="How it was reported">
+                {{
+                  EDGE_AI: 'AI detection',
+                  MANUAL_SOS: 'Manual SOS',
+                  CRASH_IMU: 'Crash detection',
+                  CENTER_MANUAL: 'Command center',
+                }[report.incident_trigger_source]}
               </Field>
-              <Field label="Trigger">{report.incident_trigger_source}</Field>
-              <Field label="Threat Category">
-                {report.incident_threat_category}
+              <Field label="Incident type">
+                {{
+                  ASSIST: 'Assistance',
+                  DE_ESCALATABLE: 'De-escalatable',
+                  HAZARD: 'Hazard',
+                }[report.incident_threat_category]}
               </Field>
-              <Field label="Threat Level">{report.incident_threat_level}</Field>
-              <Field label="Claimed By">
-                {report.incident_claimed_by_name ?? '—'}
+              <Field label="Threat level">
+                {report.incident_threat_level
+                  .split('_')
+                  .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+                  .join(' ')}
               </Field>
-              <Field label="Verified At">
+              <Field label="Claimed by">
+                {report.incident_claimed_by_name ?? 'Not claimed'}
+              </Field>
+              <Field label="Verified">
                 {report.incident_verified_at
                   ? formatDateTime(report.incident_verified_at)
-                  : 'not verified'}
+                  : 'Not verified'}
               </Field>
             </div>
             {report.needs_incident_verification && (
-              <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                <AlertTriangle className="mr-1 inline h-3 w-3" />
-                This incident requires second-person verification before it
-                can be resolved.
+              <div className="mt-4 flex gap-2 rounded-lg border border-urgent/25 bg-urgent-soft px-3 py-2.5 text-xs leading-relaxed text-urgent">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  A second staff member must verify this incident before it can
+                  be resolved.
+                </span>
               </div>
             )}
           </section>
 
-          {/* Actions */}
-          {actions.length > 0 && (
-            <section>
-              <h3 className="text-sm font-semibold text-ink">Actions</h3>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {actions.map((a) => (
-                  <Button
-                    key={a.kind}
-                    variant={a.variant}
-                    onClick={() => onAction(a.kind)}
-                  >
-                    {a.kind === 'verify' && <Shield className="mr-1 h-4 w-4" />}
-                    {a.kind === 'resolve' && (
-                      <CheckCircle2 className="mr-1 h-4 w-4" />
-                    )}
-                    {a.kind === 'approve' && (
-                      <CheckCircle2 className="mr-1 h-4 w-4" />
-                    )}
-                    {a.kind === 'reject' && (
-                      <XCircle className="mr-1 h-4 w-4" />
-                    )}
-                    {a.label}
-                  </Button>
-                ))}
-              </div>
-            </section>
-          )}
-
           {/* Timeline */}
-          <section>
-            <h3 className="text-sm font-semibold text-ink">Timeline</h3>
+          <section className="rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+            <div>
+              <h3 className="text-sm font-semibold text-ink">Incident timeline</h3>
+              <p className="mt-1 text-xs text-ink-muted">
+                A chronological record of what happened.
+              </p>
+            </div>
             {timelineLoading ? (
-              <p className="mt-2 text-xs text-ink-muted">Loading timeline…</p>
+              <div role="status" className="mt-4 space-y-3">
+                <p className="text-sm text-ink-muted">Loading activity…</p>
+                <div className="h-14 animate-pulse rounded-lg bg-canvas" />
+                <div className="h-14 animate-pulse rounded-lg bg-canvas" />
+              </div>
             ) : timeline.length === 0 ? (
-              <p className="mt-2 text-xs text-ink-muted">
-                No timeline events available.
+              <p className="mt-4 rounded-lg bg-canvas px-3 py-4 text-sm text-ink-muted">
+                No activity has been recorded for this incident yet.
               </p>
             ) : (
-              <ol className="mt-2 space-y-2">
-                {timeline.map((e, i) => (
+              <ol className="mt-4 space-y-3 border-l-2 border-line pl-5">
+                {timeline.map((event, i) => (
                   <li
-                    key={`${e.kind}-${e.at}-${i}`}
-                    className="flex gap-3 text-xs"
+                    key={`${event.kind}-${event.at}-${i}`}
+                    className="relative"
                   >
-                    <div className="w-24 shrink-0 text-ink-muted">
-                      {formatDateTime(e.at)}
-                    </div>
-                    <div>
-                      <div className="font-medium text-ink">
-                        {humanizeKind(e.kind)}
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-[1.57rem] top-3 h-3 w-3 rounded-full border-2 border-surface bg-primary shadow-sm"
+                    />
+                    <div className="rounded-lg border border-line bg-canvas px-3 py-2.5 sm:px-4">
+                      <time
+                        dateTime={event.at}
+                        className="text-xs font-medium text-ink-muted"
+                      >
+                        {formatTimelineTimestamp(event.at)}
+                      </time>
+                      <div className="mt-1 text-sm font-semibold leading-snug text-ink">
+                        {humanizeKind(event.kind)}
                       </div>
-                      {e.actor_name && (
-                        <div className="text-ink-muted">by {e.actor_name}</div>
+                      {event.actor_name && (
+                        <div className="mt-1.5 text-xs text-ink-muted">
+                          By {event.actor_name}
+                        </div>
                       )}
                     </div>
                   </li>
@@ -908,6 +1004,23 @@ function ReportDrawer({
               </ol>
             )}
           </section>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          {actions.map((action) => (
+            <Button
+              key={action.kind}
+              variant={action.variant}
+              onClick={() => onAction(action.kind)}
+            >
+              {action.kind === 'verify' && <Shield className="h-4 w-4" />}
+              {(action.kind === 'resolve' || action.kind === 'approve') && (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              {action.kind === 'reject' && <XCircle className="h-4 w-4" />}
+              {action.label}
+            </Button>
+          ))}
+          <Button onClick={onClose}>Close</Button>
         </div>
       </motion.div>
     </div>
@@ -922,9 +1035,11 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div>
+    <div className="min-w-0 rounded-lg bg-canvas px-3 py-2.5">
       <div className="text-[11px] font-medium text-ink-muted">{label}</div>
-      <div className="mt-0.5">{children}</div>
+      <div className="mt-1 break-words text-sm font-medium leading-snug text-ink">
+        {children}
+      </div>
     </div>
   );
 }
