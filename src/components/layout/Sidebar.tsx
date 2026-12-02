@@ -67,13 +67,14 @@ export function Sidebar({
             'flex min-w-0 items-center gap-2.5 text-left transition-opacity duration-150 ease-out hover:opacity-90',
             collapsed ? 'justify-center' : 'w-full'
           )}>
-          <span
+          <img
+            src={bantaiIcon2}
+            alt="BANTAI Icon"
             className={twMerge(
-              'flex items-center justify-center overflow-hidden rounded-full bg-[#df5b62] p-1',
-              collapsed ? 'h-8 w-8 shrink-0' : 'h-9 w-9 shrink-0'
-            )}>
-            <img src={bantaiIcon2} alt="BANTAI Icon" className="h-full w-full object-contain" />
-          </span>
+              'shrink-0 object-contain drop-shadow-md',
+              collapsed ? 'h-11 w-11' : 'h-12 w-12'
+            )}
+          />
 
           {!collapsed &&
             <div className="min-w-0 leading-tight">

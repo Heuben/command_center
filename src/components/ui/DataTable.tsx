@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDownIcon, ChevronUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
 import { Skeleton } from './Skeleton';
+import { TablePagination } from './TablePagination';
 
 export type Column<T> = {
   key: string;
@@ -27,6 +28,7 @@ type Props<T> = {
   loading?: boolean;
   /** Accessible caption for the table, rendered visually above the table. */
   caption?: string;
+  tableClassName?: string;
 };
 
 export function DataTable<T>({
@@ -37,11 +39,14 @@ export function DataTable<T>({
   defaultSort,
   empty,
   loading = false,
-  caption
+  caption,
+  tableClassName
 }: Props<T>) {
   const [sort, setSort] = useState<{key: string;dir: 'asc' | 'desc';} | null>(
     defaultSort ?? null
   );
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -64,10 +69,18 @@ export function DataTable<T>({
   }, [rows, sort, columns]);
 
   const toggle = (key: string) => {
+    setPage(1);
     setSort((prev) =>
     prev?.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }
     );
   };
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const visibleRows = sorted.slice((page - 1) * pageSize, page * pageSize);
+
+  React.useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   return (
     <div className="overflow-x-auto">
@@ -76,7 +89,7 @@ export function DataTable<T>({
           {caption}
         </p>
       }
-      <table className="w-full min-w-[720px] border-collapse text-sm xl:min-w-full">
+      <table className={twMerge('w-full min-w-[720px] border-collapse text-sm', tableClassName)}>
         <thead>
           <tr className="border-b border-line bg-ink/[0.02]">
             {columns.map((c) => {
@@ -158,7 +171,7 @@ export function DataTable<T>({
           ) :
 
           <AnimatePresence initial={false}>
-            {sorted.map((row, i) =>
+            {visibleRows.map((row, i) =>
             <motion.tr
               key={rowKey(row)}
               layout="position"
@@ -216,6 +229,18 @@ export function DataTable<T>({
         </tbody>
       </table>
       {!loading && sorted.length === 0 && empty}
+      {!loading && sorted.length > 0 && (
+        <TablePagination
+          totalItems={sorted.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      )}
     </div>);
 
 }
