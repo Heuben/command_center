@@ -13,6 +13,7 @@ import type {
   SystemAuditLog,
   UserAccount,
   CommandCenter,
+  CommandCenterInput,
   AuditAction,
   AuditTargetEntity,
   Agency,
@@ -557,6 +558,12 @@ function normalizeCommandCenter(
       ? raw.admin_ids.filter((id): id is string => typeof id === 'string')
       : [],
     created_at: String(raw.created_at ?? new Date().toISOString()),
+    // Backend guarantees an integer via its group-by; fall back defensively
+    // for malformed responses so the UI never renders NaN.
+    personnel_count:
+      typeof raw.personnel_count === 'number' && Number.isFinite(raw.personnel_count)
+        ? raw.personnel_count
+        : 0,
   };
 }
 
@@ -984,7 +991,7 @@ export const api = {
       body: JSON.stringify(settings),
     }),
   createCenter: (
-    body: Pick<CommandCenter, 'name' | 'type' | 'branch' | 'location'>,
+    body: Pick<CommandCenterInput, 'name' | 'type' | 'branch' | 'location'>,
   ) => {
     return request<{ center: CommandCenter }>('/command-centers', {
       method: 'POST',
@@ -993,7 +1000,7 @@ export const api = {
   },
   updateCenter: (
     id: string,
-    body: Partial<Pick<CommandCenter, 'name' | 'type' | 'branch' | 'location'>>,
+    body: Partial<Pick<CommandCenterInput, 'name' | 'type' | 'branch' | 'location'>>,
   ) => {
     return request<{ center: CommandCenter }>(
       `/command-centers/${encodeURIComponent(id)}`,

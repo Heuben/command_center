@@ -10,7 +10,13 @@ export type CommandCenter = {
   location: LatLng;
   admin_ids: string[];
   created_at: string;
+  /** Responder headcount computed by the backend's group-by. Always an integer. */
+  personnel_count: number;
 };
+
+/** What the client may send when creating/updating a center. `personnel_count`
+ *  is computed server-side and is never accepted from the client. */
+export type CommandCenterInput = Omit<CommandCenter, 'personnel_count'>;
 
 export type Role = 'superadmin' | 'admin' | 'responder' | 'driver';
 export type Agency = 'police' | 'barangay_tanod' | 'mdrrmo';
@@ -160,7 +166,7 @@ export type AlertOutcomeReview = {
   reviewer_notes?: string | null;
 };
 
-export type ReportStatus = 'draft' | 'submitted' | 'under_review' | 'approved';
+export type ReportStatus = 'draft' | 'submitted' | 'under_review' | 'needs_revision' | 'approved';
 
 export type CivilianReportStatus = 'pending' | 'acknowledged';
 

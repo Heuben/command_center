@@ -760,10 +760,12 @@ function ReportBadge({ status }: { status: IncidentReportEntity['status'] }) {
       className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}
     >
       {{
+        draft: 'Draft',
+        submitted: 'Submitted',
         under_review: 'In review',
         needs_revision: 'Needs changes',
-      }[status] ??
-        status.charAt(0).toUpperCase() + status.slice(1)}
+        approved: 'Approved',
+      }[status]}
     </span>
   );
 }
@@ -854,7 +856,7 @@ function ReportDrawer({
               </Field>
               {report.disposition && (
                 <Field label="Disposition">
-                  {report.disposition.replaceAll('_', ' ')}
+                  {report.disposition.replace(/_/g, ' ')}
                 </Field>
               )}
             </div>

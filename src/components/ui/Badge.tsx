@@ -159,6 +159,7 @@ const reportTone: Record<ReportStatus, Tone> = {
   draft: 'neutral',
   submitted: 'primary',
   under_review: 'urgent',
+  needs_revision: 'urgent',
   approved: 'success'
 };
 

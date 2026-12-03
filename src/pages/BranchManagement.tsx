@@ -6,7 +6,7 @@ import { DUR, EASE } from '../lib/motion';
 import { useSession } from '../contexts/SessionContext';
 import { useCommandCenters } from '../contexts/CommandCenterContext';
 import { api } from '../lib/api';
-import type { CommandCenter, UserAccount } from '../types';
+import type { CommandCenter, CommandCenterInput, UserAccount } from '../types';
 import { centerTypeLabel } from '../utils/labels';
 import { formatDate } from '../utils/time';
 import { DataTable } from '../components/ui/DataTable';
@@ -129,7 +129,7 @@ export function BranchManagement() {
   const assignableAdmins = adminUsers.filter((u) => !u.command_center_id || (editing?.admin_ids ?? []).includes(u.id));
 
   const save = async (
-    next: Omit<CommandCenter, 'id' | 'created_at'> & {id?: string; created_at?: string;}
+    next: Omit<CommandCenterInput, 'id' | 'created_at'> & {id?: string;}
   ) => {
     if (next.id) {
       await api.updateCenter(next.id, next);
@@ -153,8 +153,9 @@ export function BranchManagement() {
   };
 
   const remove = async (center: CommandCenter) => {
-    // Count personnel assigned to this center
-    const personnelCount = users.filter((u) => u.command_center_id === center.id).length;
+    // Headcount comes from the backend group-by, not the users list — the
+    // users fetch may be paginated and would undercount.
+    const personnelCount = center.personnel_count;
     if (personnelCount > 0) {
       setError(
         `Cannot delete ${center.name}: ${personnelCount} personnel are still assigned. Reassign them first.`
@@ -222,8 +223,8 @@ export function BranchManagement() {
     align: 'right',
     width: '90px',
     sortable: true,
-    sortValue: (c) => users.filter((u) => u.command_center_id === c.id).length,
-    render: (c) => users.filter((u) => u.command_center_id === c.id).length
+    sortValue: (c) => c.personnel_count,
+    render: (c) => c.personnel_count
   },
   {
     key: 'location',
@@ -347,9 +348,7 @@ export function BranchManagement() {
 
       <ConfirmDeleteModal
         center={deleting}
-        personnelCount={
-          deleting ? users.filter((u) => u.command_center_id === deleting.id).length : 0
-        }
+        personnelCount={deleting ? deleting.personnel_count : 0}
         onCancel={() => setDeleting(null)}
         onConfirm={() => deleting && remove(deleting)} />
 
@@ -372,7 +371,7 @@ function BranchForm({
   userName: (id: string) => string;
   onCancel: () => void;
   onError: (msg: string) => void;
-  onSubmit: (next: Omit<CommandCenter, 'id' | 'created_at'> & {id?: string;}) => Promise<void> | void;
+  onSubmit: (next: Omit<CommandCenterInput, 'id' | 'created_at'> & {id?: string;}) => Promise<void> | void;
 }) {
   const [draft, setDraft] = useState(() => emptyDraft());
   const [submitting, setSubmitting] = useState(false);

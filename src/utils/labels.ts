@@ -55,6 +55,7 @@ export const reportStatusLabel: Record<ReportStatus, string> = {
   draft: 'Draft',
   submitted: 'Submitted',
   under_review: 'Under Review',
+  needs_revision: 'Needs Revision',
   approved: 'Approved'
 };
 

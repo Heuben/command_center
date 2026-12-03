@@ -66,7 +66,7 @@ type DispatchValue = AppState & {
     patch: Partial<IncidentReport>,
     actorId: string
   ) => Promise<IncidentReport | null>;
-  createCenter: (input: Omit<CommandCenter, 'id' | 'created_at'>) => Promise<CommandCenter>;
+  createCenter: (input: Omit<CommandCenter, 'id' | 'created_at' | 'personnel_count'>) => Promise<CommandCenter>;
   updateCenter: (id: string, patch: Partial<CommandCenter>) => Promise<void>;
   deleteCenter: (id: string) => Promise<void>;
 };
@@ -189,7 +189,7 @@ export function DispatchProvider({ children }: {children: React.ReactNode;}) {
   );
 
   const createCenter = useCallback(
-    async (input: Omit<CommandCenter, 'id' | 'created_at'>) => {
+    async (input: Omit<CommandCenter, 'id' | 'created_at' | 'personnel_count'>) => {
       const result = await api.createCenter(input);
       return result.center;
     },
