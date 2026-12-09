@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { useSession } from '../../contexts/SessionContext';
@@ -42,28 +42,21 @@ export function AppLayout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar onMenu={() => setMobileNavOpen(true)} />
           <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-none">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={location.pathname}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                  transition: { duration: DUR.base, ease: EASE.out }
-                }}
-                exit={{
-                  opacity: 0,
-                  y: -4,
-                  transition: { duration: DUR.fast, ease: EASE.in }
-                }}
-                className="min-w-0">
-                <div className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-6 sm:py-6">
-                  <ErrorBoundary key={location.pathname}>
-                    <Outlet />
-                  </ErrorBoundary>
-                </div>
-              </motion.div>
-            </AnimatePresence>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{
+                opacity: 1,
+                y: 0,
+                transition: { duration: DUR.base, ease: EASE.out }
+              }}
+              className="min-w-0">
+              <div className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-6 sm:py-6">
+                <ErrorBoundary key={location.pathname}>
+                  <Outlet />
+                </ErrorBoundary>
+              </div>
+            </motion.div>
           </main>
         </div>
         <ToastViewport />
