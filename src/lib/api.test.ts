@@ -241,6 +241,65 @@ describe('API Service', () => {
     });
   });
 
+  describe('profile change requests', () => {
+    it('sends review list filters and returns the cursor page', async () => {
+      const request = {
+        id: 'request-1',
+        status: 'pending',
+        changes: { f_name: 'Juan' }
+      };
+      mockedFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [request], nextCursor: 'next-page' }),
+        status: 200
+      } as Response);
+
+      const result = await api.profileChangeRequests({
+        status: 'pending',
+        limit: 20,
+        cursor: 'current-page',
+        commandCenterId: 'center-1'
+      });
+
+      const requestUrl = new URL(String(mockedFetch.mock.calls[0][0]));
+      expect(requestUrl.pathname).toBe('/api/v1/profile-change-requests/admin/list');
+      expect(requestUrl.searchParams.get('status')).toBe('pending');
+      expect(requestUrl.searchParams.get('limit')).toBe('20');
+      expect(requestUrl.searchParams.get('cursor')).toBe('current-page');
+      expect(requestUrl.searchParams.get('commandCenterId')).toBe('center-1');
+      expect(result).toEqual({ data: [request], nextCursor: 'next-page' });
+    });
+
+    it('posts the expected approve and reject payloads', async () => {
+      mockedFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({}),
+          status: 200
+        } as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({}),
+          status: 200
+        } as Response);
+
+      await api.approveProfileChangeRequest('request/1', 'Verified');
+      await api.rejectProfileChangeRequest('request-2', 'Please provide clearer documents.');
+
+      expect(mockedFetch.mock.calls[0][0]).toBe(
+        'https://www.bantai.online/api/v1/profile-change-requests/admin/request%2F1/approve'
+      );
+      expect(mockedFetch.mock.calls[0][1]).toEqual(expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ notes: 'Verified' })
+      }));
+      expect(mockedFetch.mock.calls[1][1]).toEqual(expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ notes: 'Please provide clearer documents.' })
+      }));
+    });
+  });
+
   describe('devLogin', () => {
     it('should call the correct dev login endpoint', async () => {
       mockedFetch.mockResolvedValueOnce({

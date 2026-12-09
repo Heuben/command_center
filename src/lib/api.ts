@@ -653,6 +653,72 @@ export interface AuditLogDetailFilters {
   commandCenterId?: string;
 }
 
+export type ProfileChangeRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled';
+
+export interface ProfileChangeDiff {
+  f_name?: string;
+  l_name?: string;
+  m_name?: string | null;
+  email?: string;
+  m_number?: string | null;
+  avatar_url?: string | null;
+  call_sign?: string | null;
+  rank?: string;
+  unit?: string | null;
+}
+
+export interface ProfileChangeRequest {
+  id: string;
+  responder_id?: string;
+  responderId?: string;
+  user_id?: string;
+  userId?: string;
+  command_center_id?: string;
+  commandCenterId?: string;
+  status: ProfileChangeRequestStatus;
+  changes: ProfileChangeDiff;
+  reason?: string | null;
+  notes?: string | null;
+  submitted_at?: string;
+  submittedAt?: string;
+  created_at?: string;
+  createdAt?: string;
+  responder?: {
+    id?: string;
+    f_name?: string;
+    l_name?: string;
+    m_name?: string | null;
+    email?: string;
+    call_sign?: string | null;
+    callSign?: string | null;
+  };
+  user?: {
+    id?: string;
+    f_name?: string;
+    l_name?: string;
+    m_name?: string | null;
+    email?: string;
+    call_sign?: string | null;
+    callSign?: string | null;
+  };
+}
+
+export interface ProfileChangeRequestFilters {
+  status?: ProfileChangeRequestStatus;
+  limit?: number;
+  cursor?: string | null;
+  commandCenterId?: string;
+}
+
+export interface ProfileChangeRequestPage {
+  data: ProfileChangeRequest[];
+  nextCursor: string | null;
+}
+
 // ============================================================================
 // API OBJECT
 // ============================================================================
@@ -737,6 +803,40 @@ export const api = {
     });
     return mapAuditLog(response);
   },
+
+  profileChangeRequests: async (
+    filters: ProfileChangeRequestFilters = {},
+  ): Promise<ProfileChangeRequestPage> => {
+    const params = new URLSearchParams();
+    if (filters.status) params.set('status', filters.status);
+    if (filters.limit !== undefined) params.set('limit', String(filters.limit));
+    if (filters.cursor) params.set('cursor', filters.cursor);
+    if (filters.commandCenterId)
+      params.set('commandCenterId', filters.commandCenterId);
+    const query = params.toString();
+    const response = await request<{
+      data: ProfileChangeRequest[];
+      nextCursor: string | null;
+    }>(`/profile-change-requests/admin/list${query ? `?${query}` : ''}`);
+    return {
+      data: response.data ?? [],
+      nextCursor: response.nextCursor ?? null,
+    };
+  },
+  profileChangeRequest: (id: string) =>
+    request<ProfileChangeRequest>(
+      `/profile-change-requests/admin/${encodeURIComponent(id)}`,
+    ),
+  approveProfileChangeRequest: (id: string, notes?: string) =>
+    request<void>(
+      `/profile-change-requests/admin/${encodeURIComponent(id)}/approve`,
+      { method: 'POST', body: JSON.stringify({ ...(notes ? { notes } : {}) }) },
+    ),
+  rejectProfileChangeRequest: (id: string, notes: string) =>
+    request<void>(
+      `/profile-change-requests/admin/${encodeURIComponent(id)}/reject`,
+      { method: 'POST', body: JSON.stringify({ notes }) },
+    ),
 
   getUsers: async (centerId?: string) => {
     if (centerId) {

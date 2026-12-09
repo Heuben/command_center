@@ -28,6 +28,8 @@ import {
   Select
 } from '../components/ui/primitives';
 import { Modal } from '../components/ui/Modal';
+import { Tabs } from '../components/ui/Tabs';
+import { ProfileChangeRequestsTab } from '../components/personnel/ProfileChangeRequestsTab';
 import { RowActions } from '../components/ui/RowActions';
 import type { RowAction } from '../components/ui/RowActions';
 import { useToast } from '../hooks/useToast';
@@ -57,6 +59,7 @@ export function Personnel() {
   const [created, setCreated] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<PersonnelStatusFilter>('all');
+  const [activeTab, setActiveTab] = useState(0);
   const [deactivatedIds, setDeactivatedIds] = useState<string[]>([]);
   const [isFirstLoad, setIsFirstLoad] = useState(true);
 
@@ -396,7 +399,7 @@ export function Personnel() {
         'Responders and admins at your command center'
         }
         actions={
-        <>
+        activeTab === 0 ? <>
             <Segmented<'all' | 'active' | 'pending_activation' | 'deactivated'>
             ariaLabel="Filter by account status"
             value={statusFilter}
@@ -425,55 +428,72 @@ export function Personnel() {
               <PlusIcon className="h-4 w-4" />
               Add Personnel
             </Button>
-          </>
+          </> : undefined
         } />
 
-
-      <AnimatePresence>
-        {created && (
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0, transition: { duration: DUR.base, ease: EASE.out } }}
-          exit={{ opacity: 0, transition: { duration: DUR.fast, ease: EASE.in } }}
-          role="status"
-          className="mb-4 mt-2 rounded-lg border border-success/30 bg-success-soft px-4 py-3 text-[13px] text-success">
-          {created}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <Card className="overflow-hidden">
-        {error && (
-          <p role="alert" className="border-b border-danger/25 bg-danger-soft/50 px-4 py-3 text-[13px] text-danger">
-            {error}
-          </p>
-        )}
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey={(r) => r.id}
-          rowClassName={(r) => isDeactivated(r.id) ? 'bg-danger-soft/30' : ''}
-          defaultSort={{ key: 'name', dir: 'asc' }}
-          empty={
-          <EmptyState
-            title="No personnel found"
-            description={
-              statusFilter !== 'all' && !personnelCenterId
-                ? 'Select a command center to load personnel for this status.'
-                : 'Adjust your search or add a responder to this branch.'
-            } />
-
+      <Tabs
+        onChange={setActiveTab}
+        tabs={[
+          {
+            id: 'personnel-directory',
+            label: 'Personnel Directory',
+            panel: <>
+              <AnimatePresence>
+                {created && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0, transition: { duration: DUR.base, ease: EASE.out } }}
+                    exit={{ opacity: 0, transition: { duration: DUR.fast, ease: EASE.in } }}
+                    role="status"
+                    className="mb-4 mt-2 rounded-lg border border-success/30 bg-success-soft px-4 py-3 text-[13px] text-success">
+                    {created}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <Card className="overflow-hidden">
+                {error && (
+                  <p role="alert" className="border-b border-danger/25 bg-danger-soft/50 px-4 py-3 text-[13px] text-danger">
+                    {error}
+                  </p>
+                )}
+                <DataTable
+                  columns={columns}
+                  rows={rows}
+                  rowKey={(r) => r.id}
+                  rowClassName={(r) => isDeactivated(r.id) ? 'bg-danger-soft/30' : ''}
+                  defaultSort={{ key: 'name', dir: 'asc' }}
+                  empty={
+                    <EmptyState
+                      title="No personnel found"
+                      description={
+                        statusFilter !== 'all' && !personnelCenterId
+                          ? 'Select a command center to load personnel for this status.'
+                          : 'Adjust your search or add a responder to this branch.'
+                      } />
+                  }
+                  loading={statusFilter !== 'all' ? statusPageLoading : loading || isFirstLoad}
+                  caption={statusFilter !== 'all' ? statusPageLoading ? `Loading ${statusFilter} personnel` : undefined : loading || isFirstLoad ? 'Loading personnel' : undefined} />
+                {statusFilter !== 'all' && statusPages[statusFilter].hasMore && (
+                  <div className="flex justify-center py-4">
+                    <Button onClick={loadMoreStatusPage} disabled={loadingMoreStatusPage}>
+                      {loadingMoreStatusPage ? 'Loading…' : 'Load more'}
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            </>
+          },
+          {
+            id: 'profile-change-requests',
+            label: 'Profile Change Requests',
+            panel: (
+              <ProfileChangeRequestsTab
+                active={activeTab === 1}
+                isSuperadmin={isSuperadmin}
+                scopeCenterId={scopeCenterId} />
+            )
           }
-          loading={statusFilter !== 'all' ? statusPageLoading : loading || isFirstLoad}
-          caption={statusFilter !== 'all' ? statusPageLoading ? `Loading ${statusFilter} personnel` : undefined : loading || isFirstLoad ? 'Loading personnel' : undefined} />
-        {statusFilter !== 'all' && statusPages[statusFilter].hasMore && (
-          <div className="flex justify-center py-4">
-            <Button onClick={loadMoreStatusPage} disabled={loadingMoreStatusPage}>
-              {loadingMoreStatusPage ? 'Loading…' : 'Load more'}
-            </Button>
-          </div>
-        )}
-      </Card>
+        ]} />
 
       <AddResponderModal
         open={addOpen}
