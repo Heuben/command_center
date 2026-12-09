@@ -5,6 +5,7 @@ import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { useSession } from '../../contexts/SessionContext';
 import { ToastViewport } from '../ui/Toast';
+import { ErrorBoundary } from '../ErrorBoundary';
 import { DUR, EASE } from '../../lib/motion';
 
 export function AppLayout() {
@@ -57,7 +58,9 @@ export function AppLayout() {
                 }}
                 className="min-w-0">
                 <div className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-6 sm:py-6">
-                  <Outlet />
+                  <ErrorBoundary key={location.pathname}>
+                    <Outlet />
+                  </ErrorBoundary>
                 </div>
               </motion.div>
             </AnimatePresence>
