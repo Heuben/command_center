@@ -140,4 +140,42 @@ describe('<AuditLogs />', () => {
     expect(screen.getAllByText('Not set')).not.toHaveLength(0);
     expect(screen.getByRole('link', { name: 'Open Incident History & Reports' })).toHaveAttribute('href', '/incidents');
   });
+
+  it('shows object-valued changes as readable field details instead of JSON', async () => {
+    mockUseSession.mockReturnValue({
+      isSuperadmin: true,
+      scopeCenterId: 'branch-1',
+    });
+    mockAuditLogs.mockResolvedValue({
+      data: [{
+        id: 'log-profile-update',
+        actor_id: 'staff-1',
+        actor_name: 'Super Admin',
+        command_center_id: 'branch-1',
+        action: 'UPDATE_USER',
+        target_entity: 'user_account',
+        target_id: 'user-1',
+        reference: 'user-1',
+        created_at: '2026-10-29T16:13:51.000Z',
+        old_value: null,
+        new_value: {
+          responder_profile: { rank: 'PGEN', unit: null, call_sign: 'pnp-1' },
+        },
+      }],
+      cursor: null,
+      hasNextPage: false,
+    });
+
+    render(<AuditLogs />);
+
+    fireEvent.click(await screen.findByText('Updated User'));
+
+    expect(await screen.findByText('Rank:')).toBeInTheDocument();
+    expect(screen.getByText('PGEN')).toBeInTheDocument();
+    expect(screen.getByText('Unit:')).toBeInTheDocument();
+    expect(screen.getAllByText('Not set')).toHaveLength(2);
+    expect(screen.getByText('Call Sign:')).toBeInTheDocument();
+    expect(screen.getByText('pnp-1')).toBeInTheDocument();
+    expect(screen.queryByText(/"rank"/)).not.toBeInTheDocument();
+  });
 });

@@ -392,11 +392,7 @@ export function IncidentHistory() {
     <>
       <PageHeader
         title={isSuperadmin ? 'Incident History & Reports' : 'Incidents & Reporting'}
-        subtitle={
-          scopeCenterId
-            ? `Records for ${scopeCenterId.slice(0, 8)}…`
-            : 'Records across all command centers'
-        }
+        subtitle="Review incident reports and track their status."
         actions={
           <Segmented<Tab>
             ariaLabel="Report category"
@@ -792,8 +788,6 @@ function ReportDrawer({
   onAction: (kind: DialogKind) => void;
 }) {
   const actions = rowActionsFor(report);
-  const reportId = report.id.slice(0, 8);
-  const incidentId = report.incident_id.slice(0, 8);
 
   return (
     <div
@@ -820,9 +814,6 @@ function ReportDrawer({
               <h2 id="incident-report-title" className="text-base font-semibold text-ink">
                 Incident report
               </h2>
-              <p className="mt-0.5 truncate text-xs text-ink-muted">
-                Report {reportId} · Incident {incidentId}
-              </p>
             </div>
           </div>
           <button
@@ -1093,10 +1084,6 @@ function ActionDialog({
       <div className="w-full max-w-md rounded-lg bg-white shadow-xl">
         <div className="border-b border-line px-4 py-3">
           <h2 className="text-sm font-semibold text-ink">{title}</h2>
-          <p className="mt-0.5 text-[11px] text-ink-muted">
-            Report {dialog.report.id.slice(0, 8)}… • incident{' '}
-            {dialog.report.incident_id.slice(0, 8)}…
-          </p>
         </div>
         <div className="space-y-3 p-4">
           {isResolve ? (

@@ -674,11 +674,30 @@ function auditValueText(key: string, value: unknown): ReactNode {
     return <span className="italic text-ink-faint">Not set</span>;
   }
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) {
+    return value.length > 0 ? (
+      <ul className="space-y-1">
+        {value.map((item, index) => (
+          <li key={`${key}-${index}`}>{auditValueText(key, item)}</li>
+        ))}
+      </ul>
+    ) : (
+      <span className="italic text-ink-faint">None</span>
+    );
+  }
   if (typeof value === 'object') {
-    return (
-      <pre className="whitespace-pre-wrap break-words font-sans text-xs">
-        {JSON.stringify(value, null, 2)}
-      </pre>
+    const entries = Object.entries(value);
+    return entries.length > 0 ? (
+      <dl className="space-y-1.5">
+        {entries.map(([field, fieldValue]) => (
+          <div key={field} className="flex flex-wrap gap-x-1.5">
+            <dt className="font-medium text-ink-muted">{readableAuditValue(field)}:</dt>
+            <dd className="min-w-0">{auditValueText(field, fieldValue)}</dd>
+          </div>
+        ))}
+      </dl>
+    ) : (
+      <span className="italic text-ink-faint">No details</span>
     );
   }
   if (
