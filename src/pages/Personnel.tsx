@@ -56,6 +56,9 @@ export function Personnel() {
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [addOpen, setAddOpen] = useState(false);
+  const [reassignPerson, setReassignPerson] = useState<UserAccount | null>(null);
+  const [reassignTargetId, setReassignTargetId] = useState('');
+  const [reassigning, setReassigning] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<PersonnelStatusFilter>('all');
@@ -215,14 +218,66 @@ export function Personnel() {
     }
   };
 
+  const openReassignModal = (person: UserAccount) => {
+    const sourceCenterId = person.command_center_id ?? personnelCenterId;
+    if (!sourceCenterId) {
+      toast.error('The responder does not have an assigned command center.');
+      return;
+    }
+    if (person.r_profile?.availability !== 'off_duty') {
+      toast.warning('Only off-duty responders can be reassigned to another branch.');
+      return;
+    }
+
+    setReassignTargetId(commandCenters.find((center) => center.id !== sourceCenterId)?.id ?? '');
+    setReassignPerson(person);
+  };
+
+  const reassignBranch = async () => {
+    if (!reassignPerson || !reassignTargetId || reassigning) return;
+    const sourceCenterId = reassignPerson.command_center_id ?? personnelCenterId;
+    if (!sourceCenterId) {
+      toast.error('The responder does not have an assigned command center.');
+      return;
+    }
+    if (reassignTargetId === sourceCenterId) {
+      toast.error('Choose a different command center.');
+      return;
+    }
+
+    setReassigning(true);
+    try {
+      await api.reassignResponderBranch(sourceCenterId, reassignPerson.id, reassignTargetId);
+      setUsers((current) => current.filter((person) => person.id !== reassignPerson.id));
+      setStatusPages((current) => {
+        const next = { ...current };
+        for (const status of Object.keys(next) as PagedPersonnelStatus[]) {
+          next[status] = {
+            ...next[status],
+            users: next[status].users.filter((person) => person.id !== reassignPerson.id)
+          };
+        }
+        return next;
+      });
+      setDeactivatedIds((current) => current.filter((id) => id !== reassignPerson.id));
+      const targetName = commandCenters.find((center) => center.id === reassignTargetId)?.name;
+      toast.success(`${fullName(reassignPerson)} was reassigned to ${targetName ?? 'the selected branch'}.`);
+      setReassignPerson(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to reassign responder branch.');
+    } finally {
+      setReassigning(false);
+    }
+  };
+
   /** Admins cannot move personnel out of their own jurisdiction, so branch reassignment is superadmin-only. */
   const rowActions = (person: UserAccount): RowAction[] => [
-  ...(isSuperadmin ?
+  ...(isSuperadmin && person.role === 'responder' ?
   [
   {
     label: 'Reassign Branch',
     icon: BuildingIcon,
-    onSelect: () => toast.info(`Branch reassignment started for ${fullName(person)}.`)
+    onSelect: () => openReassignModal(person)
   }
   ] : []),
   {
@@ -508,6 +563,45 @@ export function Personnel() {
         defaultCenterId={scopeCenterId}
         lockedCenterId={isSuperadmin ? null : user?.command_center_id ?? null}
         commandCenters={commandCenters} />
+
+      <Modal
+        open={!!reassignPerson}
+        onClose={() => {
+          if (!reassigning) setReassignPerson(null);
+        }}
+        title="Reassign Branch"
+        subtitle={reassignPerson ? `Move ${fullName(reassignPerson)} to another command center.` : undefined}
+        footer={
+          <>
+            <Button onClick={() => setReassignPerson(null)} disabled={reassigning}>Cancel</Button>
+            <Button
+              variant="primary"
+              onClick={reassignBranch}
+              disabled={!reassignTargetId || reassigning}>
+              {reassigning ? 'Reassigning…' : 'Reassign Responder'}
+            </Button>
+          </>
+        }>
+        <div>
+          <Label htmlFor="reassign-target-center">Target Command Center</Label>
+          <Select
+            id="reassign-target-center"
+            className="w-full"
+            value={reassignTargetId}
+            onChange={(event) => setReassignTargetId(event.target.value)}
+            disabled={reassigning}>
+            <option value="">Select a command center</option>
+            {commandCenters
+              .filter((center) => center.id !== (reassignPerson?.command_center_id ?? personnelCenterId))
+              .map((center) => (
+                <option key={center.id} value={center.id}>{center.name}</option>
+              ))}
+          </Select>
+          <p className="mt-2 text-[12px] text-ink-muted">
+            Only off-duty responders can be reassigned.
+          </p>
+        </div>
+      </Modal>
 
       </motion.div>);
 }

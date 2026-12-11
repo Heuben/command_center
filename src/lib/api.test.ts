@@ -633,6 +633,26 @@ describe('API Service', () => {
     );
   });
 
+  describe('responder branch reassignment', () => {
+    it('PATCHes the current responder branch endpoint with the target command center', async () => {
+      mockedFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({}),
+        status: 200
+      } as Response);
+
+      await api.reassignResponderBranch('source-center', 'responder-id', 'target-center');
+
+      expect(mockedFetch).toHaveBeenCalledWith(
+        'https://www.bantai.online/api/v1/command-centers/source-center/responders/responder-id/reassign-branch',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ targetCommandCenterId: 'target-center' })
+        })
+      );
+    });
+  });
+
   describe('command center endpoint coverage', () => {
     const centerId = 'center-id';
     const responderId = 'responder-id';

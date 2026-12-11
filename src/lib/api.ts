@@ -984,6 +984,20 @@ export const api = {
       )}/responders/${encodeURIComponent(responderId)}/activate`,
       { method: 'PATCH' },
     ),
+  reassignResponderBranch: (
+    centerId: string,
+    responderId: string,
+    targetCommandCenterId: string,
+  ) =>
+    request<void>(
+      `/command-centers/${encodeURIComponent(
+        centerId,
+      )}/responders/${encodeURIComponent(responderId)}/reassign-branch`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ targetCommandCenterId }),
+      },
+    ),
   revokeResponderSessions: (centerId: string, responderId: string) =>
     request<void>(
       `/command-centers/${encodeURIComponent(
